@@ -11,27 +11,21 @@ import SwiftUI
 
 struct Provider: TimelineProvider {
     func placeholder(in context: Context) -> SimpleEntry {
-        SimpleEntry(quote: "Loading...", author: "")
+        SimpleEntry(quote: DailyLine.fallback.text, author: DailyLine.fallback.author)
     }
 
     func getSnapshot(in context: Context, completion: @escaping (SimpleEntry) -> ()) {
-        Task {
-            let tweet = await QuoteService.getDailyQuote()
-            completion(SimpleEntry(quote: tweet.text, author: tweet.author))
-        }
+        let line = DailyLine.today()
+        completion(SimpleEntry(quote: line.text, author: line.author))
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<SimpleEntry>) -> ()) {
-        Task {
-            let tweet = await QuoteService.getDailyQuote()
-            let entry = SimpleEntry(quote: tweet.text, author: tweet.author)
-
-            let nextMidnight = Calendar.current.startOfDay(
-                for: Calendar.current.date(byAdding: .day, value: 1, to: Date())!
-            )
-            let timeline = Timeline(entries: [entry], policy: .after(nextMidnight))
-            completion(timeline)
-        }
+        let line = DailyLine.today()
+        let entry = SimpleEntry(quote: line.text, author: line.author)
+        let nextMidnight = Calendar.current.startOfDay(
+            for: Calendar.current.date(byAdding: .day, value: 1, to: Date())!
+        )
+        completion(Timeline(entries: [entry], policy: .after(nextMidnight)))
     }
 }
 

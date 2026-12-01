@@ -128,14 +128,6 @@ struct ContentView: View {
           }
         }
         .background(coreColor)
-        .toolbar {
-          ToolbarItem(placement: .navigationBarTrailing) {
-            NavigationLink(destination: ScreennamesView()) {
-              Image(systemName: "quote.bubble")
-                .foregroundColor(oppositeColor)
-            }
-          }
-        }
 
         if showPopup {
           VStack {

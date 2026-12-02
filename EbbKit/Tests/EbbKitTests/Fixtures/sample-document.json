@@ -1,0 +1,67 @@
+{
+  "version": 1,
+  "habits": {
+    "devo": { "countsWhen": "devo" },
+    "gym": { "name": "gym", "countsWhen": { "any": ["gym", "rest"] } },
+    "read": { "countsWhen": { "signal": "read" } }
+  },
+  "surfaces": {
+    "widget": {
+      "type": "Column",
+      "children": [
+        {
+          "type": "Gate",
+          "id": "morning",
+          "visible": { "all": [{ "between": ["05:00", "24:00"] }, { "not": "devo" }] },
+          "eyebrow": "MORNING ROUTINE",
+          "locks": { "except": ["bible"] },
+          "children": [
+            {
+              "type": "Check",
+              "title": "devo",
+              "signal": "devo",
+              "link": { "label": "open bible", "url": "youversion://" }
+            }
+          ]
+        },
+        {
+          "type": "Gate",
+          "id": "workout",
+          "visible": { "all": [{ "between": ["17:00", "21:00"] }, { "days": ["mon", "tue", "wed", "thu", "fri"] }] },
+          "eyebrow": "WORKOUT",
+          "locks": { "except": ["spotify"] },
+          "children": [
+            {
+              "type": "Check",
+              "title": "gym",
+              "signal": "gym",
+              "detail": "push day",
+              "link": { "label": "open hevy", "url": "hevy://" }
+            },
+            { "type": "DotTracker", "habit": "gym", "showStreak": true }
+          ]
+        },
+        { "type": "AppList", "apps": "mine" },
+        { "type": "Text", "style": "caption", "text": "Do the boring work.", "visible": { "not": { "between": ["17:00", "21:00"] } } }
+      ]
+    },
+    "home": {
+      "type": "Column",
+      "spacing": "large",
+      "children": [
+        { "type": "Text", "style": "eyebrow", "text": "THIS MONTH" },
+        { "type": "DotTracker", "habit": "devo" },
+        { "type": "DotTracker", "habit": "gym" },
+        { "type": "DotTracker", "habit": "read" },
+        { "type": "Divider" },
+        {
+          "type": "AppList",
+          "apps": [
+            { "name": "bible", "url": "youversion://" },
+            { "name": "hevy", "url": "hevy://" }
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -15,7 +15,8 @@ let package = Package(
     .target(name: "EbbKit"),
     .testTarget(
       name: "EbbKitTests",
-      dependencies: ["EbbKit"]
+      dependencies: ["EbbKit"],
+      resources: [.copy("Fixtures")]
     ),
   ]
 )

@@ -19,7 +19,7 @@ private struct DesignGallery: View {
 
         SurfaceCard {
           VStack(spacing: EbbSpacing.small) {
-            GateCard(eyebrow: "Morning routine · first") {
+            GateCard {
               CheckRow(title: "devo", detail: "open bible", detailURL: URL(string: "youversion://")!,
                        isDone: false)
             }
@@ -33,7 +33,7 @@ private struct DesignGallery: View {
         }
 
         SurfaceCard {
-          GateCard(eyebrow: "Workout · first · 1 of 2") {
+          GateCard(eyebrow: "Workout") {
             CheckRow(title: "Push", detail: "push day in hevy", detailURL: URL(string: "hevy://")!,
                      isDone: true)
             Hairline().padding(.trailing, 10)

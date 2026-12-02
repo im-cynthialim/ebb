@@ -20,41 +20,39 @@ public enum DotState: String, Hashable, Sendable {
 }
 
 extension Habit {
-  /// Whether `day` counts: a manual fix if there is one, otherwise the rule.
-  public func counts(on day: LocalDate, id: String, log: SignalLog, overrides: HabitOverrides) -> Bool {
-    if let fixed = overrides[id]?[day] { return fixed }
-    return countsWhen.isSatisfied(bySignals: log.signals(on: day))
+  /// Whether `day` counts: the habit's rule over that day's signals. A manual
+  /// fix in the app is just a tick added or removed on that day.
+  public func counts(on day: LocalDate, log: SignalLog) -> Bool {
+    countsWhen.isSatisfied(bySignals: log.signals(on: day))
   }
 }
 
 public enum HabitMath {
   /// One dot per day of the month containing `today`: 28, 29, 30 or 31.
-  public static func monthDots(for habit: Habit, id: String, today: LocalDate,
-                               log: SignalLog, overrides: HabitOverrides = [:]) -> [DotState] {
-    monthDots(for: habit, id: id, year: today.year, month: today.month, today: today, log: log, overrides: overrides)
+  public static func monthDots(for habit: Habit, today: LocalDate, log: SignalLog) -> [DotState] {
+    monthDots(for: habit, year: today.year, month: today.month, today: today, log: log)
   }
 
   /// One dot per day of any month, judged against `today` (for history in the app).
-  public static func monthDots(for habit: Habit, id: String, year: Int, month: Int, today: LocalDate,
-                               log: SignalLog, overrides: HabitOverrides = [:]) -> [DotState] {
+  public static func monthDots(for habit: Habit, year: Int, month: Int, today: LocalDate,
+                               log: SignalLog) -> [DotState] {
     (1...daysInMonth(year: year, month: month)).map { dayNumber in
       let day = LocalDate(year: year, month: month, day: dayNumber)!
       if day > today { return .upcoming }
-      if habit.counts(on: day, id: id, log: log, overrides: overrides) { return .done }
+      if habit.counts(on: day, log: log) { return .done }
       return day == today ? .today : .missed
     }
   }
 
   /// Days in a row the habit counted, ending today, or yesterday if today isn't done yet.
   /// An unfinished today doesn't break a streak.
-  public static func streak(for habit: Habit, id: String, today: LocalDate,
-                            log: SignalLog, overrides: HabitOverrides = [:]) -> Int {
+  public static func streak(for habit: Habit, today: LocalDate, log: SignalLog) -> Int {
     var day = today
-    if !habit.counts(on: day, id: id, log: log, overrides: overrides) {
+    if !habit.counts(on: day, log: log) {
       day = day.adding(days: -1)
     }
     var count = 0
-    while habit.counts(on: day, id: id, log: log, overrides: overrides) {
+    while habit.counts(on: day, log: log) {
       count += 1
       day = day.adding(days: -1)
       if count >= 3660 { break }  // ten years: stop runaway loops on odd data

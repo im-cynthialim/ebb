@@ -8,6 +8,7 @@
 //
 
 import SwiftUI
+import WidgetKit
 
 // MARK: - Text
 
@@ -30,7 +31,8 @@ public struct EbbText: View {
   }
 
   public var body: some View {
-    let words = Text(verbatim: style.isUppercase ? string.uppercased() : string)
+    // Capitals come from textCase, not the string, so VoiceOver reads the words.
+    let words = Text(verbatim: string)
     Group {
       if let trailingSymbol {
         Text("\(words) \(Image(systemName: trailingSymbol))")
@@ -38,6 +40,7 @@ public struct EbbText: View {
         words
       }
     }
+      .textCase(style.isUppercase ? .uppercase : nil)
       .font(style.font)
       .tracking(style.tracking)
       .foregroundStyle(palette.color(tone))
@@ -49,19 +52,24 @@ public struct EbbText: View {
 /// An empty ring, or a filled circle with a tick. Sized for a 44pt tap target.
 public struct CheckMark: View {
   @Environment(\.ebbPalette) private var palette
+  @Environment(\.ebbCheckRow) private var row
   let isDone: Bool
-  let size: CGFloat
+  let fixedSize: CGFloat?
 
-  public init(isDone: Bool, size: CGFloat = 28) {
+  /// - Parameter size: leave nil to take the size of the row it sits in
+  ///   (28 in a gate, 20 in a list), or 28 on its own.
+  public init(isDone: Bool, size: CGFloat? = nil) {
     self.isDone = isDone
-    self.size = size
+    self.fixedSize = size
   }
+
+  private var size: CGFloat { fixedSize ?? row.markSize }
 
   public var body: some View {
     ZStack {
       if isDone {
         Circle().fill(palette.ink.color)
-        Tick().stroke(palette.ground.color,
+        TickShape().stroke(palette.ground.color,
                       style: StrokeStyle(lineWidth: size / 12, lineCap: .round, lineJoin: .round))
       } else {
         Circle().strokeBorder(palette.ink.color, lineWidth: 1.75)
@@ -70,12 +78,30 @@ public struct CheckMark: View {
     .frame(width: size, height: size)
     .frame(width: EbbSpacing.minTap, height: EbbSpacing.minTap)
     .contentShape(Rectangle())
-    .accessibilityLabel(isDone ? "Done" : "Not done")
+    .accessibilityLabel(row.title.map { "\($0), \(isDone ? "done" : "not done")" }
+                        ?? (isDone ? "Done" : "Not done"))
+  }
+}
+
+/// What a CheckRow tells the mark inside it: how big to be and what it's for.
+public struct EbbCheckRowInfo: Sendable {
+  public var markSize: CGFloat = 28
+  public var title: String?
+}
+
+private struct EbbCheckRowKey: EnvironmentKey {
+  static let defaultValue = EbbCheckRowInfo()
+}
+
+extension EnvironmentValues {
+  public var ebbCheckRow: EbbCheckRowInfo {
+    get { self[EbbCheckRowKey.self] }
+    set { self[EbbCheckRowKey.self] = newValue }
   }
 }
 
 /// The tick inside a done check, drawn on a 24-unit grid.
-private struct Tick: Shape {
+private struct TickShape: Shape {
   func path(in rect: CGRect) -> Path {
     let s = min(rect.width, rect.height) / 24
     var path = Path()
@@ -121,6 +147,7 @@ public struct CheckRow<Mark: View>: View {
         labels
       }
       mark
+        .environment(\.ebbCheckRow, EbbCheckRowInfo(markSize: size == .large ? 28 : 20, title: title))
     }
     .frame(minHeight: EbbSpacing.minTap)
   }
@@ -132,12 +159,17 @@ extension CheckRow {
     HStack(spacing: 0) {
       VStack(alignment: .leading, spacing: 2) {
         EbbText(title, style: size == .large ? .title : .body)
+          .lineLimit(2)
+          .minimumScaleFactor(0.8)
         if let detail {
-          if let detailURL {
-            LinkLabel(detail, url: detailURL)
-          } else {
-            EbbText(detail, style: .label, tone: .secondary)
+          Group {
+            if let detailURL {
+              LinkLabel(detail, url: detailURL)
+            } else {
+              EbbText(detail, style: .label, tone: .secondary)
+            }
           }
+          .lineLimit(1)
         }
       }
       Spacer(minLength: 0)
@@ -151,7 +183,7 @@ extension CheckRow where Mark == CheckMark {
   public init(title: String, detail: String? = nil, detailURL: URL? = nil, size: Size = .large,
               isDone: Bool) {
     self.init(title: title, detail: detail, detailURL: detailURL, size: size) {
-      CheckMark(isDone: isDone, size: size == .large ? 28 : 20)
+      CheckMark(isDone: isDone)
     }
   }
 }
@@ -162,6 +194,7 @@ extension CheckRow where Mark == CheckMark {
 /// everything inside it does too.
 public struct GateCard<Content: View>: View {
   @Environment(\.ebbPalette) private var palette
+  @Environment(\.widgetRenderingMode) private var renderingMode
   let eyebrow: String?
   let content: Content
 
@@ -179,11 +212,21 @@ public struct GateCard<Content: View>: View {
     }
     .padding(EdgeInsets(top: 16, leading: 18, bottom: 16, trailing: 8))
     .frame(maxWidth: .infinity, alignment: .leading)
-    .background(
-      RoundedRectangle(cornerRadius: EbbRadius.card, style: .continuous)
-        .fill(palette.inverted.ground.color)
-    )
-    .environment(\.ebbPalette, palette.inverted)
+    .background { card }
+    // In tinted or StandBy widgets the system recolours everything one tint, so
+    // a filled card would swallow its own text: draw an outline instead.
+    .environment(\.ebbPalette, isFullColor ? palette.inverted : palette)
+  }
+
+  private var isFullColor: Bool { renderingMode == .fullColor }
+
+  @ViewBuilder private var card: some View {
+    let shape = RoundedRectangle(cornerRadius: EbbRadius.card, style: .continuous)
+    if isFullColor {
+      shape.fill(palette.inverted.ground.color)
+    } else {
+      shape.strokeBorder(palette.ink.color, lineWidth: 1.5)
+    }
   }
 }
 
@@ -299,6 +342,8 @@ public struct AppName: View {
 
   public var body: some View {
     EbbText(name, style: .app, tone: isLocked ? .muted : .primary)
+      .lineLimit(1)
+      .minimumScaleFactor(0.7)
       .accessibilityLabel(isLocked ? "\(name), locked" : name)
   }
 }
@@ -330,15 +375,25 @@ public struct DotStrip: View {
     self.spacing = spacing
   }
 
+  /// Dots and gaps shrink together to fit the width, never below a third of
+  /// full size, so a month still reads as dots in a narrow row.
   public var body: some View {
-    HStack(spacing: spacing) {
-      ForEach(Array(marks.enumerated()), id: \.offset) { _, mark in
-        dot(mark)
-          .frame(maxWidth: dotSize, maxHeight: dotSize)
-          .aspectRatio(1, contentMode: .fit)
+    let count = CGFloat(max(marks.count, 1))
+    let fullWidth = count * dotSize + (count - 1) * spacing
+    ViewThatFits(in: .horizontal) {
+      ForEach([1.0, 0.8, 0.6, 0.45, 0.34], id: \.self) { scale in
+        strip(scale: scale).frame(width: fullWidth * scale)
       }
     }
     .accessibilityHidden(true)
+  }
+
+  private func strip(scale: CGFloat) -> some View {
+    HStack(spacing: spacing * scale) {
+      ForEach(Array(marks.enumerated()), id: \.offset) { _, mark in
+        dot(mark).frame(width: dotSize * scale, height: dotSize * scale)
+      }
+    }
   }
 
   @ViewBuilder private func dot(_ mark: DotMark) -> some View {
@@ -367,11 +422,14 @@ public struct HabitRow: View {
     HStack(spacing: 12) {
       EbbText(name, style: .body)
         .lineLimit(1)
-        .frame(width: 64, alignment: .leading)
+        .minimumScaleFactor(0.8)
+        .frame(width: 56, alignment: .leading)
       DotStrip(marks)
       Spacer(minLength: 0)
       if let count {
         EbbText(count, style: .caption, tone: .secondary)
+          .lineLimit(1)
+          .fixedSize()
       }
     }
     .frame(minHeight: 30)

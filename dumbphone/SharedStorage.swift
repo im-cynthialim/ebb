@@ -8,7 +8,7 @@
 import Foundation
 
 struct SharedStorage {
-    static let appGroupIdentifier = "group.com.cynthialim.dumbphone"
+    static let appGroupIdentifier = "group.com.cynthialimtt.ebb"
 
     private static var cachedApps: [AppInfo]?
 

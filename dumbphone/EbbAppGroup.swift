@@ -13,7 +13,7 @@ import Foundation
 import EbbKit
 
 enum EbbAppGroup {
-  static let identifier = "group.com.cynthialim.dumbphone"
+  static let identifier = "group.com.cynthialimtt.ebb"
 
   /// ebb's files, in a folder of the App Group container so the app, the widget
   /// and the tick action all read and write the same ones.

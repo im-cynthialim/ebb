@@ -153,6 +153,7 @@ private struct TextView: View {
 
 /// Usable apps first, then a lock note and the apps that wait, as on the canvas.
 private struct AppsView: View {
+  @Environment(\.ebbLockNoteWithApps) private var showsLockNote
   let split: RenderRules.AppSplit
   let lock: ActiveLock?
 
@@ -161,28 +162,33 @@ private struct AppsView: View {
   enum LockedStyle { case list, line, hidden }
 
   var body: some View {
+    // Tallest first; the first that fits wins. Two columns let a medium
+    // widget hold a normal app list.
     ViewThatFits(in: .vertical) {
-      apps(.list)
-      apps(.line)
-      apps(.hidden)
+      apps(columns: 1, locked: .list)
+      apps(columns: 1, locked: .line)
+      apps(columns: 2, locked: .line)
+      apps(columns: 2, locked: .hidden)
     }
     // Take the space that's left and sit in the middle of it, as on the canvas:
     // gates above, apps centred, a caption after them lands at the bottom.
     .frame(maxWidth: .infinity, maxHeight: .infinity)
   }
 
-  private func apps(_ lockedStyle: LockedStyle) -> some View {
+  private func apps(columns: Int, locked lockedStyle: LockedStyle) -> some View {
     VStack(spacing: 10) {
-      ForEach(Array(split.open.enumerated()), id: \.offset) { _, app in
-        if let url = URL(string: app.url) {
-          EbbLink(url: url) { AppName(app.name) }
-        } else {
-          AppName(app.name)
+      ForEach(Array(rows(of: split.open, columns: columns).enumerated()), id: \.offset) { _, row in
+        HStack(spacing: 24) {
+          ForEach(Array(row.enumerated()), id: \.offset) { _, app in
+            openApp(app).frame(maxWidth: columns > 1 ? .infinity : nil)
+          }
         }
       }
       if !split.locked.isEmpty, let lock {
-        LockNote(RenderRules.lockNote(lock))
-          .padding(.top, split.open.isEmpty ? 0 : 4)
+        if showsLockNote {
+          LockNote(RenderRules.lockNote(lock))
+            .padding(.top, split.open.isEmpty ? 0 : 4)
+        }
         switch lockedStyle {
         case .list:
           ForEach(Array(split.locked.enumerated()), id: \.offset) { _, app in
@@ -192,11 +198,44 @@ private struct AppsView: View {
           EbbText(split.locked.map(\.name).joined(separator: " · "), style: .label, tone: .muted)
             .multilineTextAlignment(.center)
             .lineLimit(2)
+            // Keep the line well inside the widget's edges.
+            .padding(.horizontal, 28)
         case .hidden:
           EmptyView()
         }
       }
     }
+  }
+
+  @ViewBuilder private func openApp(_ app: AppList.App) -> some View {
+    if let url = URL(string: app.url) {
+      EbbLink(url: url) { AppName(app.name) }
+    } else {
+      AppName(app.name)
+    }
+  }
+
+  private func rows(of apps: [AppList.App], columns: Int) -> [[AppList.App]] {
+    stride(from: 0, to: apps.count, by: columns).map { Array(apps[$0..<min($0 + columns, apps.count)]) }
+  }
+}
+
+extension ActiveLock {
+  /// "Unlocks after morning", for drawing the note somewhere else than above
+  /// the apps (the top of a widget stack).
+  public var note: String { RenderRules.lockNote(self) }
+}
+
+private struct EbbLockNoteWithAppsKey: EnvironmentKey {
+  static let defaultValue = true
+}
+
+extension EnvironmentValues {
+  /// False hides the lock note above locked apps, when it's drawn elsewhere.
+  /// The apps stay greyed.
+  public var ebbLockNoteWithApps: Bool {
+    get { self[EbbLockNoteWithAppsKey.self] }
+    set { self[EbbLockNoteWithAppsKey.self] = newValue }
   }
 }
 

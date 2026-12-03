@@ -210,7 +210,7 @@ public struct GateCard<Content: View>: View {
       }
       content
     }
-    .padding(EdgeInsets(top: 16, leading: 18, bottom: 16, trailing: 8))
+    .padding(EdgeInsets(top: 14, leading: 18, bottom: 14, trailing: 8))
     .frame(maxWidth: .infinity, alignment: .leading)
     .background { card }
     // In tinted or StandBy widgets the system recolours everything one tint, so

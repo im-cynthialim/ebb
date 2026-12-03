@@ -17,6 +17,8 @@
 		45DAD08D2CF0248C0004EEB9 /* WidgetKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 45DAD0612CF023870004EEB9 /* WidgetKit.framework */; };
 		45DAD08E2CF0248C0004EEB9 /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 45DAD0632CF023880004EEB9 /* SwiftUI.framework */; };
 		45DAD09B2CF0248E0004EEB9 /* dumbphonewidgetExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 45DAD08C2CF0248C0004EEB9 /* dumbphonewidgetExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		EBB00000000000000000A002 /* EbbKit in Frameworks */ = {isa = PBXBuildFile; productRef = EBB00000000000000000A003 /* EbbKit */; };
+		EBB00000000000000000A004 /* EbbKit in Frameworks */ = {isa = PBXBuildFile; productRef = EBB00000000000000000A005 /* EbbKit */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -107,6 +109,8 @@
 			membershipExceptions = (
 				AppData.swift,
 				ColorExtension.swift,
+				"ebb-starter-plan.json",
+				EbbAppGroup.swift,
 				"Poppins-Bold.ttf",
 				SharedStorage.swift,
 			);
@@ -192,6 +196,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				EBB00000000000000000A004 /* EbbKit in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -201,6 +206,7 @@
 			files = (
 				45DAD08E2CF0248C0004EEB9 /* SwiftUI.framework in Frameworks */,
 				45DAD08D2CF0248C0004EEB9 /* WidgetKit.framework in Frameworks */,
+				EBB00000000000000000A002 /* EbbKit in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -311,6 +317,7 @@
 			);
 			name = dumbphone;
 			packageProductDependencies = (
+				EBB00000000000000000A005 /* EbbKit */,
 			);
 			productName = dumbphone;
 			productReference = 45DAD04A2CF023690004EEB9 /* dumbphone.app */;
@@ -333,6 +340,7 @@
 			);
 			name = dumbphonewidgetExtension;
 			packageProductDependencies = (
+				EBB00000000000000000A003 /* EbbKit */,
 			);
 			productName = dumbphonewidgetExtension;
 			productReference = 45DAD08C2CF0248C0004EEB9 /* dumbphonewidgetExtension.appex */;
@@ -371,6 +379,9 @@
 			);
 			mainGroup = 45DAD0412CF023690004EEB9;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				EBB00000000000000000A001 /* XCLocalSwiftPackageReference "EbbKit" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 45DAD04B2CF023690004EEB9 /* Products */;
 			projectDirPath = "";
@@ -486,7 +497,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.cynthialimtt.dumbphone.app.DailyDiscomfortWidget;
+				PRODUCT_BUNDLE_IDENTIFIER = com.cynthialimtt.ebb.discomfort;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -515,7 +526,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.cynthialimtt.dumbphone.app.DailyDiscomfortWidget;
+				PRODUCT_BUNDLE_IDENTIFIER = com.cynthialimtt.ebb.discomfort;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -544,7 +555,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.cynthialimtt.dumbphone.app.blankwidget;
+				PRODUCT_BUNDLE_IDENTIFIER = com.cynthialimtt.ebb.blank;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -573,7 +584,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.cynthialimtt.dumbphone.app.blankwidget;
+				PRODUCT_BUNDLE_IDENTIFIER = com.cynthialimtt.ebb.blank;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -726,7 +737,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.cynthialimtt.dumbphone.app;
+				PRODUCT_BUNDLE_IDENTIFIER = com.cynthialimtt.ebb;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -760,7 +771,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.cynthialimtt.dumbphone.app;
+				PRODUCT_BUNDLE_IDENTIFIER = com.cynthialimtt.ebb;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -788,7 +799,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.cynthialimtt.dumbphone.app.dumbphonewidget;
+				PRODUCT_BUNDLE_IDENTIFIER = com.cynthialimtt.ebb.widget;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -820,7 +831,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.cynthialimtt.dumbphone.app.dumbphonewidget;
+				PRODUCT_BUNDLE_IDENTIFIER = com.cynthialimtt.ebb.widget;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -882,6 +893,24 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		EBB00000000000000000A001 /* XCLocalSwiftPackageReference "EbbKit" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = EbbKit;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		EBB00000000000000000A003 /* EbbKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = EbbKit;
+		};
+		EBB00000000000000000A005 /* EbbKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = EbbKit;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = 45DAD0422CF023690004EEB9 /* Project object */;
 }

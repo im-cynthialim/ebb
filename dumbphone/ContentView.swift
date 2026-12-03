@@ -7,6 +7,7 @@
 
 import SwiftUI
 import WidgetKit
+import EbbKit
 
 struct ContentView: View {
   @Environment(\.colorScheme) var colorScheme
@@ -54,6 +55,11 @@ struct ContentView: View {
         VStack {
           Text("Selected Apps")
             .bold().padding(.bottom, 20)
+            .toolbar {
+              ToolbarItem(placement: .topBarTrailing) {
+                NavigationLink("sync") { SyncSettingsView().ebbTheme() }
+              }
+            }
 
           List {
             ForEach(selectedApps) { app in

@@ -3,6 +3,7 @@ import SwiftUI
 @main
 struct dumbphoneApp: App {
   @AppStorage("openedFromWidget") private var openedFromWidget = false
+  @Environment(\.scenePhase) private var scenePhase
   @State private var targetURLScheme: String?
   @State private var selectedApps: [AppInfo]
   
@@ -47,6 +48,11 @@ struct dumbphoneApp: App {
             // open app using url scheme
             openApp(with: urlScheme)
           }
+        }
+        // Sync with the relay whenever the app comes forward (ticks from the
+        // widget go up, a new plan from Instinct comes down).
+        .onChange(of: scenePhase, initial: true) { _, phase in
+          if phase == .active { Task { await EbbSync.shared.syncNow() } }
         }
     }
     

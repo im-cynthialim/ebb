@@ -55,11 +55,6 @@ struct ContentView: View {
         VStack {
           Text("Selected Apps")
             .bold().padding(.bottom, 20)
-            .toolbar {
-              ToolbarItem(placement: .topBarTrailing) {
-                NavigationLink("sync") { SyncSettingsView().ebbTheme() }
-              }
-            }
 
           List {
             ForEach(selectedApps) { app in

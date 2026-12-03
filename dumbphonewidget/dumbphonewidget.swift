@@ -69,10 +69,17 @@ struct Provider: TimelineProvider {
       return [EbbEntry(date: now, surface: nil, apps: apps, slot: slot)]
     }
     let store = EbbAppGroup.store
-    let dates = [now] + plan.redrawDates(after: now, until: now.addingTimeInterval(24 * 60 * 60))
+    // A gate ticked just now stays a moment, crossed off, then goes.
+    let justTicked = Set(store.ticks()
+      .prefix { now.timeIntervalSince($0.at.date) < 10 }
+      .map(\.signal))
+    let settle = justTicked.isEmpty ? [] : [now.addingTimeInterval(3)]
+    let dates = [now] + settle + plan.redrawDates(after: now, until: now.addingTimeInterval(24 * 60 * 60))
     return dates.map { date in
-      EbbEntry(date: date, surface: plan.resolve(\.widget, in: store.dayContext(at: Timestamp(date))),
-               apps: apps, slot: slot)
+      let lingering: Set<String> = date == now ? justTicked : []
+      let surface = plan.resolve(\.widget, in: store.dayContext(at: Timestamp(date)), lingering: lingering)
+        .hidingDoneGates(keeping: lingering)
+      return EbbEntry(date: date, surface: surface, apps: apps, slot: slot)
     }
   }
 }

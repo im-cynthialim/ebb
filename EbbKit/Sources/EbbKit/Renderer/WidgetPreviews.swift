@@ -21,6 +21,7 @@ private enum PreviewPlan {
     let monday = LocalDate("2026-11-30")!
     let log = SignalLog([monday: signals, monday.adding(days: -1): ["gym", "devo"]])
     return plan.resolve(\.widget, in: DayContext(date: monday, time: TimeOfDay(time)!, weekday: .mon, log: log))
+      .hidingDoneGates()
   }
 
   static let json = #"""

@@ -76,6 +76,7 @@ public struct CheckMark: View {
       }
     }
     .frame(width: size, height: size)
+    .animation(.spring(response: 0.3, dampingFraction: 0.6), value: isDone)
     .frame(width: EbbSpacing.minTap, height: EbbSpacing.minTap)
     .contentShape(Rectangle())
     .accessibilityLabel(row.title.map { "\($0), \(isDone ? "done" : "not done")" }
@@ -125,15 +126,18 @@ public struct CheckRow<Mark: View>: View {
   let detail: String?
   let detailURL: URL?
   let size: Size
+  let isCrossedOff: Bool
   let mark: Mark
 
   /// `mark` is usually a `CheckMark`, wrapped in whatever makes it tappable.
+  /// - Parameter crossedOff: done: the title is struck through and quietened.
   public init(title: String, detail: String? = nil, detailURL: URL? = nil, size: Size = .large,
-              @ViewBuilder mark: () -> Mark) {
+              crossedOff: Bool = false, @ViewBuilder mark: () -> Mark) {
     self.title = title
     self.detail = detail
     self.detailURL = detailURL
     self.size = size
+    self.isCrossedOff = crossedOff
     self.mark = mark()
   }
 
@@ -158,7 +162,9 @@ extension CheckRow {
   fileprivate var labels: some View {
     HStack(spacing: 0) {
       VStack(alignment: .leading, spacing: 2) {
-        EbbText(title, style: size == .large ? .title : .body)
+        EbbText(title, style: size == .large ? .title : .body, tone: isCrossedOff ? .secondary : .primary)
+          .strikethrough(isCrossedOff)
+          .animation(.easeOut(duration: 0.2), value: isCrossedOff)
           .lineLimit(2)
           .minimumScaleFactor(0.8)
         if let detail {
@@ -182,7 +188,7 @@ extension CheckRow where Mark == CheckMark {
   /// A row with a plain, untappable mark.
   public init(title: String, detail: String? = nil, detailURL: URL? = nil, size: Size = .large,
               isDone: Bool) {
-    self.init(title: title, detail: detail, detailURL: detailURL, size: size) {
+    self.init(title: title, detail: detail, detailURL: detailURL, size: size, crossedOff: isDone) {
       CheckMark(isDone: isDone)
     }
   }
@@ -448,7 +454,8 @@ public struct Hairline: View {
   }
 }
 
-/// A big row on the home page: "my apps", "settings", with a quiet detail and arrow.
+/// A big row on the home page: "my apps", "settings". An optional detail (a
+/// count, or a problem) sits small on the right.
 public struct IndexRow: View {
   let title: String
   let detail: String?
@@ -463,7 +470,7 @@ public struct IndexRow: View {
       EbbText(title, style: .heading)
       Spacer(minLength: 0)
       if let detail {
-        EbbText(detail, style: .label, tone: .secondary, trailingSymbol: "arrow.right")
+        EbbText(detail, style: .caption, tone: .secondary)
       }
     }
     .frame(minHeight: 64)

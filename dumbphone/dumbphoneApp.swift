@@ -82,8 +82,8 @@ struct DecideView: View {
       if openedFromWidget && targetURLScheme != nil {
         BlankView(targetURLScheme: $targetURLScheme)
       } else {
-        ContentView()
-        
+        HomeView()
+          .ebbTheme()
       }
     }
   }

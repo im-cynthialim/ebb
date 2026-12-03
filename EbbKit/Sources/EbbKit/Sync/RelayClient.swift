@@ -125,6 +125,24 @@ public struct RelayClient: Sendable {
     return .plan(data, metadata)
   }
 
+  /// plan.update, `PUT /v1/plan` from the phone: an edit to the version
+  /// `ifMatch` names. Fails with 412 `plan_conflict` if Instinct saved a newer one.
+  public func updatePlan(_ document: Data, ifMatch etag: String?) async throws(RelayError) -> PlanMetadata {
+    var headers: [String: String] = [:]
+    if let etag { headers["If-Match"] = etag }
+    let (data, response) = try await raw("PUT", "v1/plan", headers: headers, body: document, expecting: [200])
+    let saved = try? JSONDecoder().decode(SavedPlan.self, from: data)
+    return PlanMetadata(
+      version: saved?.version,
+      etag: response.value(forHTTPHeaderField: "ETag") ?? saved.map { "\"\($0.version)\"" },
+      updatedAt: saved.flatMap { Timestamp($0.updatedAt) })
+  }
+
+  private struct SavedPlan: Decodable {
+    var version: Int
+    var updatedAt: String
+  }
+
   // MARK: - Ticks
 
   /// ticks.create, `POST /v1/ticks` with up to `maxTicksPerRequest` ticks.

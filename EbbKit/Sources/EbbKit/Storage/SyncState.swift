@@ -28,6 +28,8 @@ public struct PlanMetadata: Codable, Hashable, Sendable {
 struct SyncState: Codable, Hashable, Sendable {
   var lastSyncedAt: Timestamp?
   var plan: PlanMetadata?
+  /// The stored plan was edited on the phone and the server hasn't taken it yet.
+  var planEdited: Bool?
 }
 
 /// Local changes the server hasn't taken yet. Push them, then hand the same

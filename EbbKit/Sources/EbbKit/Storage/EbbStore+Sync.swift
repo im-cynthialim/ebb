@@ -44,4 +44,54 @@ extension EbbStore {
       try write(sync, to: .sync)
     }
   }
+
+  // MARK: - Plan edits
+
+  /// Saves a plan edited on the phone, if it's valid, and marks it to push.
+  /// Where it came from (the server's version) is kept, so the push can say
+  /// which version it edits.
+  public func saveEditedPlan(_ document: EbbDocument) throws {
+    let issues = document.validate()
+    guard issues.isEmpty else { throw InvalidDocumentError(issues: issues) }
+    let encoder = JSONEncoder()
+    encoder.outputFormatting = [.sortedKeys]
+    let data = try encoder.encode(document)
+    try withLock {
+      try write(data, to: .plan)
+      var sync = try read(SyncState.self, from: .sync) ?? SyncState()
+      sync.planEdited = true
+      try write(sync, to: .sync)
+    }
+  }
+
+  /// The edited plan waiting to be pushed, exactly as stored, or nil.
+  public func editedPlan() -> Data? {
+    readingOr(nil) {
+      guard try read(SyncState.self, from: .sync)?.planEdited == true else { return nil }
+      return try data(.plan)
+    }
+  }
+
+  /// The server took `pushed`: it's now that version. An edit made meanwhile stays pending.
+  public func markPlanPushed(_ pushed: Data, metadata: PlanMetadata) throws {
+    try withLock {
+      var sync = try read(SyncState.self, from: .sync) ?? SyncState()
+      sync.plan = metadata
+      if try data(.plan) == pushed { sync.planEdited = nil }
+      try write(sync, to: .sync)
+    }
+  }
+
+  /// Gives up on an edit the server won't take (Instinct changed the plan
+  /// first, or it's invalid there). The next pull fetches the server's plan
+  /// in full and replaces it.
+  public func dropPlanEdit() throws {
+    try withLock {
+      var sync = try read(SyncState.self, from: .sync) ?? SyncState()
+      sync.planEdited = nil
+      sync.plan?.etag = nil
+      try write(sync, to: .sync)
+    }
+  }
 }
+

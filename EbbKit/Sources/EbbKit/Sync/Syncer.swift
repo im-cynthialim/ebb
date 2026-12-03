@@ -98,7 +98,12 @@ public actor Syncer {
       guard record(error) else { return report }
     }
 
-    // 2. Plan
+    // 2. Plan: send an edit made on the phone, then take the server's
+    do throws(RelayError) {
+      try await pushPlanEdit()
+    } catch {
+      guard record(error) else { return report }
+    }
     do throws(RelayError) {
       report.planUpdated = try await pullPlan()
     } catch {
@@ -137,6 +142,25 @@ public actor Syncer {
       try await client.destroyTick(id)
       try markPushed(PendingChanges(removedTickIDs: [id]))
       report.pushedRemovals += 1
+    }
+  }
+
+  /// Sends a plan edited on the phone. If Instinct saved a newer plan first, or
+  /// the relay won't take it, the edit is dropped and the server's plan comes
+  /// down next; anything else (offline, say) keeps it for the next sync.
+  private func pushPlanEdit() async throws(RelayError) {
+    guard let edited = store.editedPlan() else { return }
+    do throws(RelayError) {
+      let metadata = try await client.updatePlan(edited, ifMatch: store.planMetadata()?.etag)
+      do { try store.markPlanPushed(edited, metadata: metadata) } catch { throw .storage(error) }
+    } catch {
+      switch error {
+      case .server(412, _, _), .invalidPlan:
+        do { try store.dropPlanEdit() } catch { throw .storage(error) }
+      default:
+        break
+      }
+      throw error
     }
   }
 

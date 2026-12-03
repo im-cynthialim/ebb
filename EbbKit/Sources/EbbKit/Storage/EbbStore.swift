@@ -38,6 +38,8 @@ public struct EbbStore: Sendable {
       try write(data, to: .plan)
       var sync = try read(SyncState.self, from: .sync) ?? SyncState()
       sync.plan = metadata
+      // A plan from the server replaces any edit not sent yet.
+      sync.planEdited = nil
       try write(sync, to: .sync)
     }
     return document

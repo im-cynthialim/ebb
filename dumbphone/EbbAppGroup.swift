@@ -10,6 +10,7 @@
 //
 
 import Foundation
+import SwiftUI
 import EbbKit
 
 enum EbbAppGroup {
@@ -46,5 +47,53 @@ enum EbbAppGroup {
     components.host = "openApp"
     components.queryItems = [URLQueryItem(name: "urlScheme", value: url.absoluteString)]
     return components.url ?? url
+  }
+
+  // MARK: - Widget colour
+
+  /// Ready-made widget backgrounds, from the design system: the light and
+  /// dark widget grounds. Any other colour can be picked too.
+  static let widgetBackgroundPresets: [(name: String, hex: String)] = [
+    ("white", EbbPalette.light.ground.hexString),
+    ("grey", EbbPalette.dark.ground.hexString),
+  ]
+
+  /// Where the choice is kept, as a hex string ("F4F4F4"): the App Group's
+  /// defaults, so the widget sees it.
+  static let shadeDefaults = UserDefaults(suiteName: identifier)
+  static let widgetBackgroundKey = "ebb.widgetBackground"
+  static let defaultWidgetBackground = EbbPalette.light.ground.hexString
+
+  static var widgetBackground: String {
+    shadeDefaults?.string(forKey: widgetBackgroundKey) ?? defaultWidgetBackground
+  }
+
+  /// The palette widgets (and the app's mirror of them) draw with. In light
+  /// mode: the chosen background, with text and cards to suit it (a dark
+  /// background draws like dark mode). Dark mode is unchanged.
+  static func widgetPalette(for scheme: ColorScheme, background hex: String = widgetBackground) -> EbbPalette {
+    guard scheme == .light, let rgb = EbbRGB(hexString: hex) else { return EbbPalette.for(scheme) }
+    var palette = rgb.isDark ? EbbPalette.dark : EbbPalette.light
+    palette.ground = rgb
+    return palette
+  }
+}
+
+extension EbbRGB {
+  /// From "F4F4F4" or "#f4f4f4"; nil unless it's six hex digits.
+  init?(hexString: String) {
+    let digits = hexString.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: "#", with: "")
+    guard digits.count == 6, let value = UInt32(digits, radix: 16) else { return nil }
+    self.init(value)
+  }
+
+  /// "F4F4F4".
+  var hexString: String { String(format: "%06X", hex & 0xFFFFFF) }
+
+  /// Whether light text reads better on it (relative luminance under half).
+  var isDark: Bool {
+    func linear(_ c: Double) -> Double { c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4) }
+    let luminance = 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue)
+    return luminance < 0.18
   }
 }

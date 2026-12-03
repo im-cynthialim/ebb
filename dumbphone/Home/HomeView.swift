@@ -18,6 +18,9 @@ import EbbKit
 struct HomeView: View {
   @Environment(\.ebbPalette) private var palette
   @Environment(\.scenePhase) private var scenePhase
+  @Environment(\.colorScheme) private var colorScheme
+  @AppStorage(EbbAppGroup.widgetBackgroundKey, store: EbbAppGroup.shadeDefaults)
+  private var widgetBackground = EbbAppGroup.defaultWidgetBackground
   @State private var model = HomeModel()
   @State private var editingApps = false
   @State private var apps = SharedStorage.loadSelectedApps()
@@ -136,6 +139,8 @@ struct HomeView: View {
       RoundedRectangle(cornerRadius: EbbRadius.surface, style: .continuous)
         .strokeBorder(palette.ink.color.opacity(lifted ? 0.18 : 0), lineWidth: 1)
     }
+    // Draw like the real widget: its background colour from settings.
+    .environment(\.ebbPalette, EbbAppGroup.widgetPalette(for: colorScheme, background: widgetBackground))
   }
 
   // MARK: - Editing apps

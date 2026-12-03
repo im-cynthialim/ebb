@@ -88,11 +88,15 @@ struct dumbphonewidgetEntryView: View {
   @Environment(\.colorScheme) private var colorScheme
   var entry: EbbEntry
 
+  private var palette: EbbPalette { EbbAppGroup.widgetPalette(for: colorScheme) }
+
   var body: some View {
-    content
-      .ebbTheme()
+    EbbFonts.register()
+    return content
+      // The theme by hand, with the background colour picked in settings.
+      .environment(\.ebbPalette, palette)
       .environment(\.ebbLinkRoute, EbbAppGroup.widgetLinkRoute)
-      .containerBackground(EbbPalette.for(colorScheme).ground.color, for: .widget)
+      .containerBackground(palette.ground.color, for: .widget)
   }
 
   @ViewBuilder private var content: some View {

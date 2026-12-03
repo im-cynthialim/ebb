@@ -107,11 +107,9 @@ private struct SurfaceResolver {
       content = .link(link)
     case .dots(let tracker):
       if let habit = document.habits[tracker.habit] {
-        let dots = HabitMath.monthDots(for: habit, id: tracker.habit, today: context.date,
-                                       log: context.log, overrides: context.overrides)
+        let dots = HabitMath.monthDots(for: habit, today: context.date, log: context.log)
         let streak = tracker.showStreak == true
-          ? HabitMath.streak(for: habit, id: tracker.habit, today: context.date,
-                             log: context.log, overrides: context.overrides)
+          ? HabitMath.streak(for: habit, today: context.date, log: context.log)
           : nil
         content = .dots(habitID: tracker.habit, label: tracker.label ?? habit.name ?? tracker.habit,
                         dots: dots, streak: streak)

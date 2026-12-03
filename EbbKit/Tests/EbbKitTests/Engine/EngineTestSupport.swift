@@ -8,9 +8,8 @@ import Testing
 let monday = LocalDate("2026-11-30")!
 
 /// A context at `time` on `day`.
-func at(_ day: LocalDate, _ time: String, log: SignalLog = SignalLog(),
-        overrides: HabitOverrides = [:]) -> DayContext {
-  DayContext(date: day, time: TimeOfDay(time)!, weekday: day.weekday, log: log, overrides: overrides)
+func at(_ day: LocalDate, _ time: String, log: SignalLog = SignalLog()) -> DayContext {
+  DayContext(date: day, time: TimeOfDay(time)!, weekday: day.weekday, log: log)
 }
 
 /// The sample document, validated.

@@ -11,8 +11,7 @@ import AppKit
 private func at(_ time: String, signals: Set<String> = []) -> DayContext {
   DayContext(date: monday, time: TimeOfDay(time)!, weekday: .mon,
              log: SignalLog([monday: signals, monday.adding(days: -1): ["gym", "devo"],
-                             monday.adding(days: -3): ["rest", "devo", "read"]]),
-             overrides: [:])
+                             monday.adding(days: -3): ["rest", "devo", "read"]]))
 }
 
 private let myApps = [

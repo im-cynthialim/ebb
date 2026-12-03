@@ -100,4 +100,19 @@ struct ResolverTests {
     #expect(doc.resolve(\.widget, in: at(monday, "07:00")).lock?.gates == ["early"])
     #expect(doc.resolve(\.widget, in: at(monday, "12:00")).lock == nil)
   }
+
+  @Test func aJustTickedGateLingersCrossedOff() throws {
+    let doc = try sample()
+    let ticked = at(monday, "07:30", log: SignalLog([monday: ["devo"]]))
+    // Normally "show until devo" hides the morning gate at once…
+    #expect(widgetChildren(doc.resolve(\.widget, in: ticked)).first?.id != "morning")
+    // …but lingering, it stays, done and no longer locking.
+    let lingering = doc.resolve(\.widget, in: ticked, lingering: ["devo"])
+    guard case .gate(_, _, let isDone, let locks)? = widgetChildren(lingering).first?.content else {
+      Issue.record("no morning gate"); return
+    }
+    #expect(widgetChildren(lingering).first?.id == "morning")
+    #expect(isDone && !locks)
+    #expect(lingering.lock == nil)
+  }
 }

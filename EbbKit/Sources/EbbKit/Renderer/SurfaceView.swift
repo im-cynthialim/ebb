@@ -78,13 +78,14 @@ private struct NodeView<CheckControl: View>: View {
       CheckRow(title: check.title,
                detail: RenderRules.checkDetail(check),
                detailURL: check.link.flatMap { URL(string: $0.url) },
-               size: context.inGate ? .large : .compact) {
+               size: context.inGate ? .large : .compact,
+               crossedOff: isDone) {
         context.checkControl(check, isDone)
       }
 
     case .gate(let eyebrow, let children, _, _):
       GateCard(eyebrow: eyebrow) {
-        ForEach(Array(children.enumerated()), id: \.offset) { index, child in
+        ForEach(Array(children.enumerated()), id: \.element.stableID) { index, child in
           if index > 0, child.isCheck, children[index - 1].isCheck {
             Hairline().padding(.trailing, 10)
           }
@@ -121,8 +122,11 @@ private struct NodeView<CheckControl: View>: View {
   }
 
   private func nodes(_ children: [ResolvedNode]) -> some View {
-    ForEach(Array(children.enumerated()), id: \.offset) { _, child in
+    // Stable ids (not positions) so a gate leaving animates out, in the app
+    // and between widget timeline entries.
+    ForEach(Array(children.enumerated()), id: \.element.stableID) { _, child in
       NodeView(node: child, context: context)
+        .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .top)))
     }
   }
 
@@ -162,27 +166,22 @@ private struct AppsView: View {
   enum LockedStyle { case list, line, hidden }
 
   var body: some View {
-    // Tallest first; the first that fits wins. Two columns let a medium
-    // widget hold a normal app list.
+    // Tallest first; the first that fits wins. In widgets the list is already
+    // cut to what fits (WidgetSlot.swift); this is the safety net.
     ViewThatFits(in: .vertical) {
-      apps(columns: 1, locked: .list)
-      apps(columns: 1, locked: .line)
-      apps(columns: 2, locked: .line)
-      apps(columns: 2, locked: .hidden)
+      apps(locked: .list)
+      apps(locked: .line)
+      apps(locked: .hidden)
     }
     // Take the space that's left and sit in the middle of it, as on the canvas:
     // gates above, apps centred, a caption after them lands at the bottom.
     .frame(maxWidth: .infinity, maxHeight: .infinity)
   }
 
-  private func apps(columns: Int, locked lockedStyle: LockedStyle) -> some View {
+  private func apps(locked lockedStyle: LockedStyle) -> some View {
     VStack(spacing: 10) {
-      ForEach(Array(rows(of: split.open, columns: columns).enumerated()), id: \.offset) { _, row in
-        HStack(spacing: 24) {
-          ForEach(Array(row.enumerated()), id: \.offset) { _, app in
-            openApp(app).frame(maxWidth: columns > 1 ? .infinity : nil)
-          }
-        }
+      ForEach(Array(split.open.enumerated()), id: \.offset) { _, app in
+        openApp(app)
       }
       if !split.locked.isEmpty, let lock {
         if showsLockNote {
@@ -214,10 +213,6 @@ private struct AppsView: View {
       AppName(app.name)
     }
   }
-
-  private func rows(of apps: [AppList.App], columns: Int) -> [[AppList.App]] {
-    stride(from: 0, to: apps.count, by: columns).map { Array(apps[$0..<min($0 + columns, apps.count)]) }
-  }
 }
 
 extension ActiveLock {
@@ -236,6 +231,25 @@ extension EnvironmentValues {
   public var ebbLockNoteWithApps: Bool {
     get { self[EbbLockNoteWithAppsKey.self] }
     set { self[EbbLockNoteWithAppsKey.self] = newValue }
+  }
+}
+
+extension ResolvedNode {
+  /// The node's id, or a description of what it is when it has none.
+  var stableID: String {
+    if let id { return id }
+    switch content {
+    case .check(let check, _): return "check:\(check.signal)"
+    case .text(let text): return "text:\(text.text)"
+    case .link(let link): return "link:\(link.url)"
+    case .dots(let habit, _, _, _): return "dots:\(habit)"
+    case .apps: return "apps"
+    case .gate(let eyebrow, _, _, _): return "gate:\(eyebrow ?? "")"
+    case .column: return "column"
+    case .row: return "row"
+    case .divider: return "divider"
+    case .spacer: return "spacer"
+    }
   }
 }
 

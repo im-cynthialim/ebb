@@ -15,6 +15,10 @@
 			</array>
 		</dict>
 	</array>
+	<!-- Keep the solid, pre-Liquid Glass look for system UI (sheets, navigation,
+	     buttons). Apple treats this as a temporary opt-out. -->
+	<key>UIDesignRequiresCompatibility</key>
+	<true/>
 	<key>EbbRelayURL</key>
 	<string></string>
 	<key>UIAppFonts</key>

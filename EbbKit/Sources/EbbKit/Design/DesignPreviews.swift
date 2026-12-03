@@ -64,9 +64,9 @@ private struct DesignGallery: View {
           HabitRow(name: "gym", marks: Self.marks(done: [2, 4, 7, 9, 11, 14], today: 30, days: 30),
                    count: "6/30")
           Hairline()
-          IndexRow("my apps", detail: "6 on the widget")
+          IndexRow("my apps", detail: "6")
           Hairline()
-          IndexRow("settings", detail: "synced 2 min ago")
+          IndexRow("settings")
         }
 
         VStack(alignment: .leading, spacing: 4) {

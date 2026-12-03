@@ -2,10 +2,10 @@
 //  WidgetSurfaceView.swift
 //  EbbKit
 //
-//  A surface as one widget draws it: the whole thing when it's the only ebb
-//  widget, or its part of a medium-over-large stack. In a stack the top is
-//  blank when nothing's due, and the lock note sits under the top's content
-//  instead of above the apps below, so the pair reads as one widget.
+//  A surface as one widget draws it: everything that fits when it's the only
+//  ebb widget, or its part of a medium-over-large stack (see WidgetSlot.swift).
+//  The lock note is drawn in one place only: under the top's gates, or above
+//  the first locked app.
 //
 
 import SwiftUI
@@ -26,16 +26,18 @@ public struct WidgetSurfaceView<CheckControl: View>: View {
   }
 
   public var body: some View {
-    let part = surface.slot(slot)
-    let noteSlot = surface.lockNoteSlot()
-    if slot == .top && part.isEmpty {
-      // The top of the stack with nothing due is just a blank widget.
+    let layout = surface.layout(myApps: myApps)
+    let part = layout.surface(for: slot)
+    let noteHere = slot == .alone ? surface.lock != nil : layout.lockNote == slot
+    let noteUnderContent = slot == .top && noteHere && !part.root.map(\.containsApps).orFalse
+    if part.isEmpty {
+      // Nothing for this widget right now: just a blank widget.
       Color.clear
     } else {
       VStack(spacing: 4) {
         SurfaceView(part, myApps: myApps, checkControl: checkControl)
-          .environment(\.ebbLockNoteWithApps, !(slot == .bottom && noteSlot == .top))
-        if slot == .top, noteSlot == .top, let note = surface.lock?.note {
+          .environment(\.ebbLockNoteWithApps, noteHere && !noteUnderContent)
+        if noteUnderContent, let note = surface.lock?.note {
           LockNote(note)
         }
       }
@@ -48,4 +50,15 @@ extension WidgetSurfaceView where CheckControl == CheckMark {
   public init(_ surface: ResolvedSurface, slot: WidgetSlot = .alone, myApps: [AppList.App] = []) {
     self.init(surface, slot: slot, myApps: myApps) { _, isDone in CheckMark(isDone: isDone) }
   }
+}
+
+private extension ResolvedNode {
+  var containsApps: Bool {
+    if case .column(let children, _) = content { return children.contains(where: \.isApps) }
+    return isApps
+  }
+}
+
+private extension Optional where Wrapped == Bool {
+  var orFalse: Bool { self ?? false }
 }

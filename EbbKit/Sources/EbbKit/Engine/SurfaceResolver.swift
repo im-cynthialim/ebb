@@ -60,9 +60,14 @@ public enum ResolvedContent: Hashable, Sendable {
 
 extension EbbDocument {
   /// The surface called `name` ("widget" or "home") resolved for `context`.
-  public func resolve(_ surface: KeyPath<Surfaces, Node?>, in context: DayContext) -> ResolvedSurface {
+  ///
+  /// - Parameter lingering: signals ticked a moment ago. They count as done
+  ///   everywhere except `visible` rules, so a gate that hides itself once done
+  ///   ("show until devo") stays a moment longer to show the check crossed off.
+  public func resolve(_ surface: KeyPath<Surfaces, Node?>, in context: DayContext,
+                      lingering: Set<String> = []) -> ResolvedSurface {
     guard let root = surfaces[keyPath: surface] else { return ResolvedSurface(root: nil, lock: nil) }
-    var resolver = SurfaceResolver(document: self, context: context)
+    var resolver = SurfaceResolver(document: self, context: context, lingering: lingering)
     let resolved = resolver.resolve(root, path: "root")
     return ResolvedSurface(root: resolved, lock: resolver.lock)
   }
@@ -71,15 +76,22 @@ extension EbbDocument {
 private struct SurfaceResolver {
   let document: EbbDocument
   let context: DayContext
+  /// `context` with lingering signals not yet done, for `visible` rules only.
+  let visibility: DayContext
   var lock: ActiveLock?
 
-  init(document: EbbDocument, context: DayContext) {
+  init(document: EbbDocument, context: DayContext, lingering: Set<String> = []) {
     self.document = document
     self.context = context
+    var visibility = context
+    if !lingering.isEmpty {
+      visibility.log.days[context.date] = context.todaysSignals.subtracting(lingering)
+    }
+    self.visibility = visibility
   }
 
   mutating func resolve(_ node: Node, path: String) -> ResolvedNode? {
-    if let visible = node.visible, !visible.isSatisfied(in: context) { return nil }
+    if let visible = node.visible, !visible.isSatisfied(in: visibility) { return nil }
 
     let content: ResolvedContent?
     switch node.component {
@@ -145,7 +157,7 @@ private struct SurfaceResolver {
   /// The Checks under these nodes that are showing right now.
   func visibleChecks(in nodes: [Node]) -> [Check] {
     nodes.flatMap { node -> [Check] in
-      if let visible = node.visible, !visible.isSatisfied(in: context) { return [] }
+      if let visible = node.visible, !visible.isSatisfied(in: visibility) { return [] }
       if case .check(let check) = node.component { return [check] }
       return visibleChecks(in: node.component.children)
     }

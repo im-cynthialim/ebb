@@ -7,6 +7,12 @@
 //  so gates come and go on their own. Without a plan it falls back to the
 //  plain list of picked apps, as before.
 //
+//  With a medium ebb widget stacked on a large one, they share the work: the
+//  medium on top takes what to do first, as much as fits, and the rest
+//  overflows into the large one with the apps. With one ebb widget, it shows
+//  everything. Both read the same plan and ticks, so ticking in one unlocks
+//  the apps in the other.
+//
 
 import WidgetKit
 import SwiftUI
@@ -17,6 +23,8 @@ struct EbbEntry: TimelineEntry {
   /// What to draw, or nil when there's no plan (plain app list instead).
   let surface: ResolvedSurface?
   let apps: [AppList.App]
+  /// Which part of a medium-over-large stack this widget draws.
+  var slot: WidgetSlot = .alone
 }
 
 struct Provider: TimelineProvider {
@@ -25,26 +33,46 @@ struct Provider: TimelineProvider {
   }
 
   func getSnapshot(in context: Context, completion: @escaping (EbbEntry) -> ()) {
-    completion(entries(from: .now).first!)
+    // The widget gallery shows the whole thing.
+    completion(entries(from: .now, slot: .alone).first!)
   }
 
   func getTimeline(in context: Context, completion: @escaping (Timeline<EbbEntry>) -> ()) {
-    // Reload once the last entry passes (the next day's redraw times come then).
-    completion(Timeline(entries: entries(from: .now), policy: .atEnd))
+    slot(for: context.family) { slot in
+      // Reload once the last entry passes (the next day's redraw times come then).
+      completion(Timeline(entries: entries(from: .now, slot: slot), policy: .atEnd))
+    }
+  }
+
+  /// Where this widget sits: if there's a medium and a large ebb widget, the
+  /// medium is the top of the stack and the large the bottom; otherwise alone.
+  private func slot(for family: WidgetFamily, _ done: @escaping (WidgetSlot) -> Void) {
+    WidgetCenter.shared.getCurrentConfigurations { result in
+      let families = Set(((try? result.get()) ?? [])
+        .filter { $0.kind == dumbphonewidget.kind }
+        .map(\.family))
+      guard families.contains(.systemMedium), families.contains(.systemLarge) else {
+        return done(.alone)
+      }
+      switch family {
+      case .systemMedium: done(.top)
+      case .systemLarge: done(.bottom)
+      default: done(.alone)
+      }
+    }
   }
 
   /// Now, plus each redraw time in the next 24 hours.
-  private func entries(from now: Date) -> [EbbEntry] {
+  private func entries(from now: Date, slot: WidgetSlot) -> [EbbEntry] {
     let apps = EbbAppGroup.myApps()
     guard let plan = EbbAppGroup.plan() else {
-      return [EbbEntry(date: now, surface: nil, apps: apps)]
+      return [EbbEntry(date: now, surface: nil, apps: apps, slot: slot)]
     }
     let store = EbbAppGroup.store
     let dates = [now] + plan.redrawDates(after: now, until: now.addingTimeInterval(24 * 60 * 60))
     return dates.map { date in
-      EbbEntry(date: date,
-               surface: plan.resolve(\.widget, in: store.dayContext(at: Timestamp(date))),
-               apps: apps)
+      EbbEntry(date: date, surface: plan.resolve(\.widget, in: store.dayContext(at: Timestamp(date))),
+               apps: apps, slot: slot)
     }
   }
 }
@@ -62,7 +90,7 @@ struct dumbphonewidgetEntryView: View {
 
   @ViewBuilder private var content: some View {
     if let surface = entry.surface {
-      SurfaceView(surface, myApps: entry.apps) { check, isDone in
+      WidgetSurfaceView(surface, slot: entry.slot, myApps: entry.apps) { check, isDone in
         Button(intent: ToggleCheckIntent(signal: check.signal)) {
           CheckMark(isDone: isDone)
         }
@@ -96,14 +124,15 @@ private struct AppListFallback: View {
 }
 
 struct dumbphonewidget: Widget {
-  let kind: String = "dumbphonewidget"
+  static let kind = "dumbphonewidget"
+  let kind: String = dumbphonewidget.kind
 
   var body: some WidgetConfiguration {
     StaticConfiguration(kind: kind, provider: Provider()) { entry in
       dumbphonewidgetEntryView(entry: entry)
     }
     .configurationDisplayName("ebb")
-    .description("Your apps, and what to do first.")
+    .description("Your apps and what to do first. Put a medium above a large to split them.")
     // Links only work in medium and large widgets.
     .supportedFamilies([.systemLarge, .systemMedium])
   }
@@ -121,7 +150,7 @@ private enum PreviewMoments {
     AppList.App(name: "mail", url: "message://"),
   ]
 
-  static func entry(_ time: String, _ signals: Set<String>) -> EbbEntry {
+  static func entry(_ time: String, _ signals: Set<String>, slot: WidgetSlot = .alone) -> EbbEntry {
     let monday = LocalDate("2026-11-30")!
     guard let url = Bundle.main.url(forResource: "ebb-starter-plan", withExtension: "json"),
           let data = try? Data(contentsOf: url),
@@ -132,7 +161,7 @@ private enum PreviewMoments {
                          monday.adding(days: -1): ["gym", "devo"],
                          monday.adding(days: -2): ["rest", "devo"]])
     let context = DayContext(date: monday, time: TimeOfDay(time)!, weekday: .mon, log: log)
-    return EbbEntry(date: .now, surface: plan.resolve(\.widget, in: context), apps: apps)
+    return EbbEntry(date: .now, surface: plan.resolve(\.widget, in: context), apps: apps, slot: slot)
   }
 }
 
@@ -151,5 +180,21 @@ private enum PreviewMoments {
 } timeline: {
   PreviewMoments.entry("07:00", [])
   PreviewMoments.entry("17:30", ["devo"])
+}
+
+#Preview("stack · medium top", as: .systemMedium) {
+  dumbphonewidget()
+} timeline: {
+  PreviewMoments.entry("07:00", [], slot: .top)
+  PreviewMoments.entry("17:30", [], slot: .top)
+  PreviewMoments.entry("12:00", ["devo"], slot: .top)
+}
+
+#Preview("stack · large bottom", as: .systemLarge) {
+  dumbphonewidget()
+} timeline: {
+  PreviewMoments.entry("07:00", [], slot: .bottom)
+  PreviewMoments.entry("17:30", [], slot: .bottom)
+  PreviewMoments.entry("12:00", ["devo"], slot: .bottom)
 }
 #endif

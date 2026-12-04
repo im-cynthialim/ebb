@@ -1,0 +1,31 @@
+{
+  "name": "ebb-relay",
+  "version": "0.1.0",
+  "private": true,
+  "description": "ebb relay: stores the plan Instinct writes and the ticks the phone sends.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.5"
+  },
+  "scripts": {
+    "dev": "wrangler dev",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "openapi:json": "node scripts/openapi-json.mjs",
+    "db:migrate:local": "wrangler d1 migrations apply ebb-relay --local",
+    "db:generate": "drizzle-kit generate"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261201.1",
+    "@types/node": "^26.6.11",
+    "drizzle-kit": "0.31.11",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.170.0",
+    "yaml": "^2.9.1"
+  },
+  "dependencies": {
+    "drizzle-orm": "0.45.4",
+    "hono": "4.13.18"
+  }
+}

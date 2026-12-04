@@ -1,0 +1,1616 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "ebb relay",
+    "version": "1.0.0",
+    "description": "Stores the plan (an ebb document) that Instinct writes and the habit ticks the\niPhone app sends. The relay only stores and validates; it never converts time zones.\nFull prose guide: docs/api.md. Keep the two in sync.\n\nTimes: moments are UTC, `YYYY-MM-DDTHH:MM:SSZ` (milliseconds with exactly three\ndigits are accepted and dropped; offsets like `-05:00` are rejected).\n"
+  },
+  "servers": [
+    {
+      "url": "/",
+      "description": "This relay (the same address as these docs)."
+    }
+  ],
+  "tags": [
+    {
+      "name": "Devices",
+      "description": "Pairing, paired devices and the Instinct key."
+    },
+    {
+      "name": "Plan",
+      "description": "The document Instinct writes and the phone draws."
+    },
+    {
+      "name": "Ticks",
+      "description": "Checks done, from the phone or Instinct."
+    },
+    {
+      "name": "Status",
+      "description": "For the app's settings screen."
+    },
+    {
+      "name": "Docs",
+      "description": "This API's description. No key needed."
+    }
+  ],
+  "paths": {
+    "/v1/devices": {
+      "post": {
+        "operationId": "devices.create",
+        "tags": [
+          "Devices"
+        ],
+        "summary": "Pair a device with the setup code.",
+        "security": [],
+        "description": "Only works while no device is paired, or while the relay has `PAIRING_OPEN=true`.\n`SETUP_CODE` must be set on the relay (at least 32 characters).\n",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "setupCode",
+                  "name"
+                ],
+                "properties": {
+                  "setupCode": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 60,
+                    "examples": [
+                      "iPhone"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Paired. The key is shown only this once.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "name",
+                    "role",
+                    "key"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "role": {
+                      "const": "device"
+                    },
+                    "key": {
+                      "$ref": "#/components/schemas/Key"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadJSON"
+          },
+          "403": {
+            "description": "Wrong setup code (`forbidden`) or pairing closed (`pairing_closed`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "description": "`setup_disabled`: SETUP_CODE is missing or shorter than 32 characters.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "devices.index",
+        "tags": [
+          "Devices"
+        ],
+        "summary": "List paired devices.",
+        "security": [
+          {
+            "deviceKey": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Active devices, oldest first. All on one page; `nextCursor` is always null.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "devices",
+                    "nextCursor"
+                  ],
+                  "properties": {
+                    "devices": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Device"
+                      }
+                    },
+                    "nextCursor": {
+                      "type": "null"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/v1/devices/{id}": {
+      "delete": {
+        "operationId": "devices.destroy",
+        "tags": [
+          "Devices"
+        ],
+        "summary": "Revoke a device's key (a device may revoke itself).",
+        "security": [
+          {
+            "deviceKey": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Revoked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "revoked"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "revoked": {
+                      "const": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/v1/keys/instinct": {
+      "post": {
+        "operationId": "instinctKey.create",
+        "tags": [
+          "Devices"
+        ],
+        "summary": "Create a new Instinct key, revoking the previous one.",
+        "security": [
+          {
+            "deviceKey": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "The new key, shown only this once.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "role",
+                    "key"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "role": {
+                      "const": "instinct"
+                    },
+                    "key": {
+                      "$ref": "#/components/schemas/Key"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/v1/plan": {
+      "get": {
+        "operationId": "plan.show",
+        "tags": [
+          "Plan"
+        ],
+        "summary": "Read the current document.",
+        "security": [
+          {
+            "deviceKey": []
+          },
+          {
+            "instinctKey": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "examples": [
+                "\"7\""
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The stored document, exactly as sent.",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "The version in quotes, e.g. \"7\"."
+              },
+              "Ebb-Plan-Version": {
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "Ebb-Plan-Updated-At": {
+                "schema": {
+                  "$ref": "#/components/schemas/Timestamp"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EbbDocument"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Unchanged since the ETag you sent."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "`no_plan`: nothing stored yet.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      },
+      "put": {
+        "operationId": "plan.update",
+        "tags": [
+          "Plan"
+        ],
+        "summary": "Validate and store the document.",
+        "security": [
+          {
+            "instinctKey": []
+          },
+          {
+            "deviceKey": []
+          }
+        ],
+        "description": "With `If-Match`, the document replaces only that version of the plan; otherwise 412 `plan_conflict`. The phone sends it with every edit.",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "example": "\"7\""
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EbbDocument"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Stored. `version` goes up by one on every successful PUT.",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "version",
+                    "updatedAt"
+                  ],
+                  "properties": {
+                    "version": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "updatedAt": {
+                      "$ref": "#/components/schemas/Timestamp"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadJSON"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "412": {
+            "description": "`plan_conflict`: the plan is no longer the version `If-Match` names.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidDocument"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/v1/plan/validate": {
+      "post": {
+        "operationId": "plan.validate",
+        "tags": [
+          "Plan"
+        ],
+        "summary": "Check a document without storing it.",
+        "security": [
+          {
+            "instinctKey": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EbbDocument"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "valid"
+                  ],
+                  "properties": {
+                    "valid": {
+                      "const": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadJSON"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidDocument"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/v1/ticks": {
+      "get": {
+        "operationId": "ticks.index",
+        "tags": [
+          "Ticks"
+        ],
+        "summary": "List ticks a page at a time, oldest first, including deleted ones.",
+        "security": [
+          {
+            "deviceKey": []
+          },
+          {
+            "instinctKey": []
+          }
+        ],
+        "description": "Ordered by (at, id). Keep requesting with `cursor` set to the previous page's\n`nextCursor` (and the same `since` and `limit`) until `nextCursor` is null. Paging is\nkeyset-based, so ticks added meanwhile never shift or repeat a page.\n",
+        "parameters": [
+          {
+            "name": "since",
+            "in": "query",
+            "required": false,
+            "description": "Only ticks with `at` at or after this moment.",
+            "schema": {
+              "$ref": "#/components/schemas/Timestamp"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "Page size.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000,
+              "default": 500
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "description": "Opaque; the `nextCursor` from the previous page.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One page. Ignore ticks with `deleted: true` when counting.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ticks",
+                    "nextCursor"
+                  ],
+                  "properties": {
+                    "ticks": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Tick"
+                      }
+                    },
+                    "nextCursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Pass as `cursor` to get the next page; null on the last page."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request` (bad `since` or `limit`) or `bad_cursor`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      },
+      "post": {
+        "operationId": "ticks.create",
+        "tags": [
+          "Ticks"
+        ],
+        "summary": "Record ticks.",
+        "security": [
+          {
+            "deviceKey": []
+          },
+          {
+            "instinctKey": []
+          }
+        ],
+        "description": "Idempotent by id: re-sending an id with the same signal and `at` does nothing\n(a deleted tick stays deleted). Reusing an id with a different signal or `at`\nis a 409 `tick_conflict`, and nothing from the request is stored.\n",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "ticks"
+                ],
+                "properties": {
+                  "ticks": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 500,
+                    "items": {
+                      "$ref": "#/components/schemas/NewTick"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Accepted. `received` counts distinct ids.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "received"
+                  ],
+                  "properties": {
+                    "received": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadJSON"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "description": "`tick_conflict`: these ids are already used with a different signal or time.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "required": [
+                        "code",
+                        "message",
+                        "ids"
+                      ],
+                      "properties": {
+                        "code": {
+                          "const": "tick_conflict"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "ids": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "format": "uuid"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/v1/ticks/{id}": {
+      "delete": {
+        "operationId": "ticks.destroy",
+        "tags": [
+          "Ticks"
+        ],
+        "summary": "Undo a tick; it stays as a tombstone.",
+        "security": [
+          {
+            "deviceKey": []
+          },
+          {
+            "instinctKey": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The tick, now deleted. Deleting again is fine.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Tick"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/v1/status": {
+      "get": {
+        "operationId": "status.show",
+        "tags": [
+          "Status"
+        ],
+        "summary": "Sync summary for the app.",
+        "security": [
+          {
+            "deviceKey": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Status.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "planVersion",
+                    "planUpdatedAt",
+                    "tickCount"
+                  ],
+                  "properties": {
+                    "planVersion": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "planUpdatedAt": {
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/Timestamp"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "tickCount": {
+                      "type": "integer",
+                      "description": "Ticks not deleted."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/v1/openapi.json": {
+      "get": {
+        "operationId": "spec.show",
+        "tags": [
+          "Docs"
+        ],
+        "summary": "This OpenAPI document as JSON.",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "The OpenAPI 3.1 document.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/v1/docs": {
+      "get": {
+        "operationId": "docs.show",
+        "tags": [
+          "Docs"
+        ],
+        "summary": "These docs as a page to browse and try (Swagger UI).",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "An HTML page.",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "deviceKey": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "The phone's key, from pairing (`POST /v1/devices`). A 43-character base64url string."
+      },
+      "instinctKey": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Instinct's key, made from the phone (`POST /v1/keys/instinct`). A 43-character base64url string."
+      }
+    },
+    "responses": {
+      "BadJSON": {
+        "description": "`bad_json`: the body is empty or not valid JSON.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Unauthorized": {
+        "description": "`unauthorized`: missing, unknown or revoked key.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Forbidden": {
+        "description": "`forbidden`: the key has the wrong role for this endpoint.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "NotFound": {
+        "description": "`not_found`.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "RateLimited": {
+        "description": "`rate_limited`: too many requests from this address (120 a minute; pairing 5 a minute). Retry after `Retry-After` seconds.",
+        "headers": {
+          "Retry-After": {
+            "schema": {
+              "type": "integer",
+              "example": 60
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "TooLarge": {
+        "description": "`payload_too_large`: the body is over 256 KB.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "InvalidRequest": {
+        "description": "`invalid_request`: a field is wrong; see `issues`.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "InvalidDocument": {
+        "description": "`invalid_document`: the document failed validation; fix every entry in `issues` (see docs/api.md, \"How to fix a 422\").",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "Key": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_-]{43}$"
+      },
+      "Timestamp": {
+        "type": "string",
+        "description": "UTC moment. Milliseconds (3 digits) are accepted and dropped.",
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{3})?Z$",
+        "examples": [
+          "2026-12-01T04:00:00Z"
+        ]
+      },
+      "Identifier": {
+        "type": "string",
+        "description": "Signal or habit id.",
+        "pattern": "^[a-z0-9][a-z0-9_-]{0,39}$",
+        "examples": [
+          "gym",
+          "devo"
+        ]
+      },
+      "TimeOfDay": {
+        "type": "string",
+        "pattern": "^\\d{2}:\\d{2}$",
+        "description": "24-hour \"HH:MM\"; \"24:00\" means end of day.",
+        "examples": [
+          "17:00"
+        ]
+      },
+      "Weekday": {
+        "enum": [
+          "mon",
+          "tue",
+          "wed",
+          "thu",
+          "fri",
+          "sat",
+          "sun"
+        ]
+      },
+      "Error": {
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "type": "object",
+            "required": [
+              "code",
+              "message"
+            ],
+            "properties": {
+              "code": {
+                "enum": [
+                  "bad_json",
+                  "bad_cursor",
+                  "invalid_request",
+                  "unauthorized",
+                  "forbidden",
+                  "pairing_closed",
+                  "not_found",
+                  "no_plan",
+                  "method_not_allowed",
+                  "tick_conflict",
+                  "payload_too_large",
+                  "invalid_document",
+                  "internal",
+                  "setup_disabled"
+                ]
+              },
+              "message": {
+                "type": "string"
+              },
+              "issues": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "path",
+                    "message"
+                  ],
+                  "properties": {
+                    "path": {
+                      "type": "string",
+                      "examples": [
+                        "surfaces.widget.children[1].signal"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                }
+              },
+              "ids": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Only on `tick_conflict`."
+              }
+            }
+          }
+        }
+      },
+      "Device": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "createdAt",
+          "lastSeenAt",
+          "current"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "createdAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "lastSeenAt": {
+            "description": "Updated at most once an hour.",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Timestamp"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "current": {
+            "type": "boolean",
+            "description": "True for the device making the request."
+          }
+        }
+      },
+      "NewTick": {
+        "type": "object",
+        "required": [
+          "id",
+          "signal",
+          "at"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Made by the sender; case-insensitive",
+            "returned lowercase.": null
+          },
+          "signal": {
+            "$ref": "#/components/schemas/Identifier"
+          },
+          "at": {
+            "$ref": "#/components/schemas/Timestamp"
+          }
+        }
+      },
+      "Tick": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/NewTick"
+          },
+          {
+            "type": "object",
+            "required": [
+              "deleted"
+            ],
+            "properties": {
+              "deleted": {
+                "type": "boolean"
+              }
+            }
+          }
+        ]
+      },
+      "EbbDocument": {
+        "type": "object",
+        "required": [
+          "version",
+          "surfaces"
+        ],
+        "properties": {
+          "version": {
+            "const": 1
+          },
+          "surfaces": {
+            "type": "object",
+            "description": "At least one of widget or home.",
+            "minProperties": 1,
+            "properties": {
+              "widget": {
+                "$ref": "#/components/schemas/Component"
+              },
+              "home": {
+                "$ref": "#/components/schemas/Component"
+              }
+            }
+          },
+          "habits": {
+            "type": "object",
+            "propertyNames": {
+              "$ref": "#/components/schemas/Identifier"
+            },
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Habit"
+            }
+          }
+        }
+      },
+      "Habit": {
+        "type": "object",
+        "required": [
+          "countsWhen"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "countsWhen": {
+            "$ref": "#/components/schemas/Condition",
+            "description": "Signals, all, any and not only (no between or days); at least one signal."
+          }
+        }
+      },
+      "Condition": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/Identifier"
+          },
+          {
+            "type": "object",
+            "required": [
+              "signal"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "signal": {
+                "$ref": "#/components/schemas/Identifier"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "between"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "between": {
+                "type": "array",
+                "minItems": 2,
+                "maxItems": 2,
+                "items": {
+                  "$ref": "#/components/schemas/TimeOfDay"
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "days"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "days": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "$ref": "#/components/schemas/Weekday"
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "all"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "all": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "$ref": "#/components/schemas/Condition"
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "any"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "any": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "$ref": "#/components/schemas/Condition"
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "not"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "not": {
+                "$ref": "#/components/schemas/Condition"
+              }
+            }
+          }
+        ]
+      },
+      "Link": {
+        "type": "object",
+        "required": [
+          "label",
+          "url"
+        ],
+        "properties": {
+          "label": {
+            "type": "string",
+            "minLength": 1
+          },
+          "url": {
+            "type": "string",
+            "description": "Needs a scheme (\"hevy://\", \"https://…\"); no javascript:, file: or data:."
+          }
+        }
+      },
+      "Component": {
+        "type": "object",
+        "required": [
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "Column",
+              "Row",
+              "Text",
+              "Check",
+              "Gate",
+              "Link",
+              "DotTracker",
+              "AppList",
+              "Divider",
+              "Spacer"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Unique across the whole document."
+          },
+          "visible": {
+            "$ref": "#/components/schemas/Condition"
+          }
+        },
+        "oneOf": [
+          {
+            "title": "Column / Row",
+            "type": "object",
+            "required": [
+              "type",
+              "children"
+            ],
+            "properties": {
+              "type": {
+                "enum": [
+                  "Column",
+                  "Row"
+                ]
+              },
+              "children": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "$ref": "#/components/schemas/Component"
+                }
+              },
+              "spacing": {
+                "enum": [
+                  "none",
+                  "small",
+                  "medium",
+                  "large"
+                ]
+              }
+            }
+          },
+          {
+            "title": "Text",
+            "type": "object",
+            "required": [
+              "type",
+              "text"
+            ],
+            "properties": {
+              "type": {
+                "const": "Text"
+              },
+              "text": {
+                "type": "string",
+                "minLength": 1
+              },
+              "style": {
+                "enum": [
+                  "eyebrow",
+                  "title",
+                  "body",
+                  "caption"
+                ]
+              }
+            }
+          },
+          {
+            "title": "Check",
+            "type": "object",
+            "required": [
+              "type",
+              "title",
+              "signal"
+            ],
+            "properties": {
+              "type": {
+                "const": "Check"
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1
+              },
+              "detail": {
+                "type": "string"
+              },
+              "signal": {
+                "$ref": "#/components/schemas/Identifier"
+              },
+              "link": {
+                "$ref": "#/components/schemas/Link"
+              }
+            }
+          },
+          {
+            "title": "Gate",
+            "type": "object",
+            "required": [
+              "type",
+              "children"
+            ],
+            "properties": {
+              "type": {
+                "const": "Gate"
+              },
+              "eyebrow": {
+                "type": "string"
+              },
+              "children": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Component"
+                }
+              },
+              "locks": {
+                "type": "object",
+                "required": [
+                  "except"
+                ],
+                "properties": {
+                  "except": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "title": "Link",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Link"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type"
+                ],
+                "properties": {
+                  "type": {
+                    "const": "Link"
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "title": "DotTracker",
+            "type": "object",
+            "required": [
+              "type",
+              "habit"
+            ],
+            "properties": {
+              "type": {
+                "const": "DotTracker"
+              },
+              "habit": {
+                "$ref": "#/components/schemas/Identifier"
+              },
+              "label": {
+                "type": "string"
+              },
+              "showStreak": {
+                "type": "boolean"
+              }
+            }
+          },
+          {
+            "title": "AppList",
+            "type": "object",
+            "required": [
+              "type"
+            ],
+            "properties": {
+              "type": {
+                "const": "AppList"
+              },
+              "apps": {
+                "oneOf": [
+                  {
+                    "const": "mine"
+                  },
+                  {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "name",
+                        "url"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "url": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "title": "Divider / Spacer",
+            "type": "object",
+            "required": [
+              "type"
+            ],
+            "properties": {
+              "type": {
+                "enum": [
+                  "Divider",
+                  "Spacer"
+                ]
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

@@ -9,6 +9,7 @@
 //  the next time the app syncs.
 //
 
+import BackgroundTasks
 import Foundation
 import Observation
 import UIKit
@@ -34,14 +35,13 @@ final class EbbSync {
 
   private let client: RelayClient?
   private let syncer: Syncer?
-  private let credentials = KeychainCredentialStore()
 
   private init() {
-    if let config = RelayConfig.fromInfoPlist() {
-      let client = RelayClient(config: config, credentials: credentials)
-      self.client = client
-      self.syncer = Syncer(client: client, store: EbbAppGroup.store)
-      state = credentials.deviceKey() == nil ? .notPaired : .idle
+    Self.moveDeviceKeyToSharedGroup()
+    if let relay = EbbAppGroup.relay() {
+      client = relay.client
+      syncer = relay.syncer
+      state = EbbAppGroup.credentials.deviceKey() == nil ? .notPaired : .idle
     } else {
       client = nil
       syncer = nil
@@ -86,6 +86,39 @@ final class EbbSync {
       lastError = String(describing: error)
       if (error as? RelayError)?.needsPairing == true { state = .notPaired }
       return nil
+    }
+  }
+
+  // MARK: - Background
+
+  /// The Background App Refresh task. Listed in Info.plist (BGTaskSchedulerPermittedIdentifiers).
+  nonisolated static let refreshTaskID = "com.cynthialimtt.ebb.sync"
+
+  /// Asks iOS to wake the app to sync, no sooner than in 30 minutes. iOS
+  /// decides the real time from how the phone is used.
+  nonisolated static func scheduleRefresh() {
+    let request = BGAppRefreshTaskRequest(identifier: refreshTaskID)
+    request.earliestBeginDate = Date(timeIntervalSinceNow: 30 * 60)
+    try? BGTaskScheduler.shared.submit(request)
+  }
+
+  /// What a background wake does: book the next one, then sync.
+  func backgroundRefresh() async {
+    Self.scheduleRefresh()
+    await syncNow()
+  }
+
+  /// Older builds kept the device key where only the app could read it. Move
+  /// it to the shared group so the widget can sync too; pairing is kept.
+  private static func moveDeviceKeyToSharedGroup() {
+    let shared = EbbAppGroup.credentials
+    let appOnly = KeychainCredentialStore()
+    guard shared.deviceKey() == nil, let key = appOnly.deviceKey() else { return }
+    do {
+      try shared.setDeviceKey(key)
+      try appOnly.clear()
+    } catch {
+      // Leave it where it was; the next launch tries again.
     }
   }
 }

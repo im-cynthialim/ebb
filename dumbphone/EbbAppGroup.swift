@@ -49,6 +49,36 @@ enum EbbAppGroup {
     return components.url ?? url
   }
 
+  // MARK: - Relay
+
+  /// Keychain group for the device key, so the widget's tap action can sync
+  /// too (both targets list it in their entitlements; the prefix is the team id).
+  static let keychainGroup = "UMZNXCQRQT.com.cynthialimtt.ebb"
+
+  static var credentials: KeychainCredentialStore {
+    KeychainCredentialStore(accessGroup: keychainGroup)
+  }
+
+  /// The relay address. It's set once in the app's Info.plist (EbbRelayURL);
+  /// the app copies it into the App Group so the widget knows it too.
+  static var relayConfig: RelayConfig? {
+    if let config = RelayConfig.fromInfoPlist() {
+      groupDefaults?.set(config.baseURL.absoluteString, forKey: relayURLKey)
+      return config
+    }
+    return groupDefaults?.string(forKey: relayURLKey).flatMap(RelayConfig.init(string:))
+  }
+
+  /// A client and syncer for the relay, or nil when no address is set yet.
+  static func relay() -> (client: RelayClient, syncer: Syncer)? {
+    guard let config = relayConfig else { return nil }
+    let client = RelayClient(config: config, credentials: credentials)
+    return (client, Syncer(client: client, store: store))
+  }
+
+  private static var groupDefaults: UserDefaults? { UserDefaults(suiteName: identifier) }
+  private static let relayURLKey = "ebb.relayURL"
+
   // MARK: - Widget colour
 
   /// Ready-made widget backgrounds, from the design system: the light and

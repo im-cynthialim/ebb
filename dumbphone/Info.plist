@@ -19,6 +19,14 @@
 	     buttons). Apple treats this as a temporary opt-out. -->
 	<key>UIDesignRequiresCompatibility</key>
 	<true/>
+	<key>BGTaskSchedulerPermittedIdentifiers</key>
+	<array>
+		<string>com.cynthialimtt.ebb.sync</string>
+	</array>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>fetch</string>
+	</array>
 	<key>EbbRelayURL</key>
 	<string></string>
 	<key>UIAppFonts</key>

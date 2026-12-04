@@ -53,7 +53,13 @@ struct dumbphoneApp: App {
         // widget go up, a new plan from Instinct comes down).
         .onChange(of: scenePhase, initial: true) { _, phase in
           if phase == .active { Task { await EbbSync.shared.syncNow() } }
+          // Leaving the app: book a background sync for later.
+          if phase == .background { EbbSync.scheduleRefresh() }
         }
+    }
+    // iOS wakes the app now and then (see EbbSync.scheduleRefresh) to sync.
+    .backgroundTask(.appRefresh(EbbSync.refreshTaskID)) {
+      await EbbSync.shared.backgroundRefresh()
     }
     
     
